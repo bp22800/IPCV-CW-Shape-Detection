@@ -3,6 +3,7 @@ import cv2
 import os
 import sys
 import argparse
+from hough import hough
 
 
 # Detect and draw boxes around no-entry signs in the given image
@@ -220,10 +221,3 @@ if not model.load(cascade_name):
     sys.exit(1)
 
 getSuccessfulDetectionsUsingIOU('groundtruth.txt', 'No_entry', 'detections', '.bmp')
-
-
-
-
-# ==== HOUGH ==============================================
-
-
