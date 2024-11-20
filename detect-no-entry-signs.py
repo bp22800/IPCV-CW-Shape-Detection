@@ -61,13 +61,13 @@ def getDetectionsAndGroundTruth(ground_truth_filename, img_dir, output_dir, img_
         # Read image
         image = cv2.imread(img_dir + "/" + img_name + img_ext, 1)
 
-        # Get detections and draw detected boxes onto image
+        # Get detections and draw detected (green) bounding boxes onto image
         detection = detectAndDisplay(image)
         
         # Store detection
         detections[img_name] = detection
 
-        # Draw true bounding boxes onto image
+        # Draw true (red) bounding boxes onto image
         for box in box_info:
             x = np.int32(box[0])
             y = np.int32(box[1])
@@ -109,8 +109,8 @@ def getIOU(truth_start_point, truth_end_point, detection_start_point, detection_
 
     return iou
 
-# Print out all detections that were successfull, i.e. detections where detected regions adequately overlap ground truth regions
-# Also calculate and print true postive rate (TPR) and F1 score
+# Print out all detections that were successfull, i.e. detections where detected regions adequately overlap ground truth regions (IoU > 0.5)
+# Also calculate and print true postive rates (TPR) and F1 scores
 def getSuccessfulDetectionsUsingIOU(ground_truth_filename, img_dir, output_dir, img_ext):
     image_detections, ground_truth = getDetectionsAndGroundTruth(ground_truth_filename, img_dir, output_dir, img_ext)
 
@@ -120,7 +120,9 @@ def getSuccessfulDetectionsUsingIOU(ground_truth_filename, img_dir, output_dir, 
     f1_list = []
 
     for img_name in ground_truth:
-        print(img_name)
+        print('-----------')
+        print('', img_name)
+        print('-----------')
         print('-> Successful detections:')
 
         truths = ground_truth[img_name]
@@ -139,7 +141,8 @@ def getSuccessfulDetectionsUsingIOU(ground_truth_filename, img_dir, output_dir, 
             detection_start_point = (int(detection[0]), int(detection[1]))
             detection_end_point = (int(detection[0] + detection[2]), int(detection[1] + detection[3]))
 
-            face_correctly_detected = False
+            sign_correctly_detected = False
+            matched_truth = None
 
             for truth in truths:
                 # Get start and end point for truth box
@@ -154,15 +157,20 @@ def getSuccessfulDetectionsUsingIOU(ground_truth_filename, img_dir, output_dir, 
 
                 if iou > threshold:
                     # We have successful detection, so print info about intersection
-                    print('   -> At region with start point', detection_start_point, 'and end point', detection_end_point, 'with IoU score of', iou)
+                    print('   * At region with start point', detection_start_point, 'and end point', detection_end_point, 'with IoU score of', iou)
                     
-                    face_correctly_detected = True
+                    sign_correctly_detected = True
+                    matched_truth = truth
             
-            if face_correctly_detected:
+            if sign_correctly_detected:
                 # Successful detection means a true positive
                 tp += 1
+                # Remove from the list the truth that matches with this detection,
+                # so that any other detections that also have IoU > 0.5 with this truth
+                # don't also get counted as a correct detection
+                ground_truth[img_name].remove(matched_truth)
             else:
-                # The detection doesn't match any true face so it is a false positive
+                # The detection doesn't match any true sign so it is a false positive
                 fp += 1
         
         # Calculate and show TPR (true positive rate) a.k.a recall
@@ -195,8 +203,8 @@ def getSuccessfulDetectionsUsingIOU(ground_truth_filename, img_dir, output_dir, 
 # ==== MAIN ==============================================
 
 # # Parse arguments
-# parser = argparse.ArgumentParser(description='face detection')
-# parser.add_argument('-name', '-n', type=str, default='images/face1.jpg')
+# parser = argparse.ArgumentParser(description='no-entry sign detection')
+# parser.add_argument('-name', '-n', type=str, default='No_entry/NoEntry0.bmp')
 # args = parser.parse_args()
 
 # image_name = args.name
