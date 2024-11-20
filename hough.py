@@ -46,7 +46,7 @@ def sobel(image):
 
 
 # Finds circles in the given image
-def hough(image, thresh_s, thresh_h, min_r=0, max_r=None, min_centre_dist=20):
+def hough(image, thresh_s, thresh_h, min_r=0, max_r=None, min_centre_dist=20, output_stages=False):
     width = image.shape[1]
     height = image.shape[0]
 
@@ -59,8 +59,9 @@ def hough(image, thresh_s, thresh_h, min_r=0, max_r=None, min_centre_dist=20):
     mag_norm = normalise(magnitude)
     mag_thresh = (mag_norm > thresh_s) * 255
 
-    cv2.imwrite('hough-stage.jpg', mag_thresh)
-    input('Press key to continue...')
+    if output_stages:
+        cv2.imwrite('hough-stage.jpg', mag_thresh)
+        input('Press key to continue...')
 
     max_x0 = width # Max x of cicle centre is edge of image
     max_y0 = height # Max y of circle centre is edge of image
@@ -99,9 +100,9 @@ def hough(image, thresh_s, thresh_h, min_r=0, max_r=None, min_centre_dist=20):
     # Display the Hough space
     hough_space_2d = hough_space.sum(axis=2) # Collapse 3rd dimension by summing r's
     hough_space_2d = hough_space_2d.T # Change shape from (x, y) to (y, x) to orient image correctly
-    cv2.imwrite('hough-stage.jpg', hough_space_2d)
-    print(hough_space_2d.dtype)
-    input('Press key to continue...')
+    if output_stages:
+        cv2.imwrite('hough-stage.jpg', hough_space_2d)
+        input('Press key to continue...')
 
     # Threshold the Hough space
     hough_thresh = hough_space > thresh_h
@@ -109,8 +110,9 @@ def hough(image, thresh_s, thresh_h, min_r=0, max_r=None, min_centre_dist=20):
     # Display the thresholded Hough space
     hough_thresh_2d = hough_thresh.sum(axis=2)
     hough_thresh_2d = hough_thresh_2d.T
-    cv2.imwrite('hough-stage.jpg', normalise(hough_thresh_2d))
-    input('Press key to continue...')
+    if output_stages:
+        cv2.imwrite('hough-stage.jpg', normalise(hough_thresh_2d))
+        input('Press key to continue...')
 
     # Get parameters of all circles found in thresholded Hough space
     circles = []
@@ -157,9 +159,6 @@ def hough(image, thresh_s, thresh_h, min_r=0, max_r=None, min_centre_dist=20):
         for circle in circles_too_close:
             circles.remove(circle)
 
-    # Print the number of circles found in the image
-    print('Number of circles found:', len(found_circles))
-
     # Draw the found circles onto the original image
     for circle in found_circles:
         centre = (circle[0], circle[1])
@@ -168,8 +167,9 @@ def hough(image, thresh_s, thresh_h, min_r=0, max_r=None, min_centre_dist=20):
         cv2.circle(image, centre, radius, colour, thickness=2)
     
     # Show image with circles
-    cv2.imwrite('detected-circles.jpg', image)
-    input('Press key to continue...')
+    if output_stages:
+        cv2.imwrite('hough-stage.jpg', image)
+        input('Press key to continue...')
 
     return found_circles
 
@@ -183,4 +183,4 @@ if __name__ == '__main__':
     cv2.imwrite('hough-stage.jpg', image)
     input('Press key to continue...')
 
-    hough(image, thresh_s=60, thresh_h=8, min_r=20, max_r=100, min_centre_dist=30)
+    hough(image, thresh_s=60, thresh_h=8, min_r=20, max_r=100, min_centre_dist=30, output_stages=True)

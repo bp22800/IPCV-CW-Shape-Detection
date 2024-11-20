@@ -6,24 +6,52 @@ import argparse
 from hough import hough
 
 
+# TODO:
+# * Do Hough circle detection on entire images and combine bounding boxes from that with Viola-Jones boxes to get outcomes
+# * Possibly speed up Hough circle detection code
+
+
 # Detect and draw boxes around no-entry signs in the given image
-def detectAndDisplay(image):
+def detectAndDisplay(image, do_hough=False):
 	# Prepare image by turning it into greyscale and normalising lighting
     image_gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     image_gray = cv2.equalizeHist(image_gray)
 
     # Perform Viola-Jones object detection
-    signs = model.detectMultiScale(image_gray, scaleFactor=1.05, minNeighbors=3, flags=0, minSize=(10,10), maxSize=(300,300))
+    if do_hough:
+        detections = model.detectMultiScale(image_gray, scaleFactor=1.01, minNeighbors=1, flags=0, minSize=(10,10), maxSize=(300,300))
+    else:
+        detections = model.detectMultiScale(image_gray, scaleFactor=1.05, minNeighbors=3, flags=0, minSize=(10,10), maxSize=(300,300))
+
+    # === HOUGH ===
+    if do_hough:
+        filtered_detections = []
+
+        for detection in detections:
+            start_x = detection[0]
+            start_y = detection[1]
+            end_x = detection[0] + detection[2]
+            end_y = detection[1] + detection[3]
+
+            region = image[start_y:end_y, start_x:end_x]
+            found_circles = hough(region, thresh_s=60, thresh_h=15, min_r=20, max_r=100, min_centre_dist=30, output_stages=False)
+            num_circles = len(found_circles)
+
+            if num_circles > 0:
+                filtered_detections.append(detection)
+        
+        detections = filtered_detections
+    # =============
 
     # Draw boxes around signs found
-    for i in range(0, len(signs)):
-        start_point = (signs[i][0], signs[i][1])
-        end_point = (signs[i][0] + signs[i][2], signs[i][1] + signs[i][3])
+    for i in range(0, len(detections)):
+        start_point = (detections[i][0], detections[i][1])
+        end_point = (detections[i][0] + detections[i][2], detections[i][1] + detections[i][3])
         colour = (0, 255, 0)
         thickness = 2
         image = cv2.rectangle(image, start_point, end_point, colour, thickness)
     
-    return signs
+    return detections
 
 
 # Read ground truths from file
@@ -206,10 +234,12 @@ def getSuccessfulDetectionsUsingIOU(ground_truth_filename, img_dir, output_dir, 
 
 # ==== MAIN ==============================================
 
-# # Parse arguments
-# parser = argparse.ArgumentParser(description='no-entry sign detection')
-# parser.add_argument('-name', '-n', type=str, default='No_entry/NoEntry0.bmp')
-# args = parser.parse_args()
+# Parse arguments
+parser = argparse.ArgumentParser(description='no-entry sign detection')
+parser.add_argument('-name', '-n', type=str, default='No_entry/NoEntry0.bmp', help='name of file to detect no-entry signs in')
+parser.add_argument('-hough', action='store_true', help='use Hough circle detection to improve no-entry sign detection')
+parser.set_defaults(hough=False)
+args = parser.parse_args()
 
 # image_name = args.name
 cascade_name = "NoEntryCascade/cascade.xml"
@@ -220,4 +250,13 @@ if not model.load(cascade_name):
     print('(!) Error loading cascade model')
     sys.exit(1)
 
-getSuccessfulDetectionsUsingIOU('groundtruth.txt', 'No_entry', 'detections', '.bmp')
+# getSuccessfulDetectionsUsingIOU('groundtruth.txt', 'No_entry', 'detections', '.bmp')
+
+
+img_name = args.name
+image = cv2.imread(img_name, 1)
+
+do_hough = args.hough
+detectAndDisplay(image, do_hough)
+
+cv2.imwrite('detected.jpg', image)
