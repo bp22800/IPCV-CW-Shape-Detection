@@ -220,3 +220,10 @@ if not model.load(cascade_name):
     sys.exit(1)
 
 getSuccessfulDetectionsUsingIOU('groundtruth.txt', 'No_entry', 'detections', '.bmp')
+
+
+
+
+# ==== HOUGH ==============================================
+
+
