@@ -12,9 +12,9 @@ def detectAndDisplay(image):
     image_gray = cv2.equalizeHist(image_gray)
 
     # Perform Viola-Jones object detection
-    signs = model.detectMultiScale(image_gray, scaleFactor=1.1, minNeighbors=1, flags=0, minSize=(10,10), maxSize=(300,300))
+    signs = model.detectMultiScale(image_gray, scaleFactor=1.05, minNeighbors=3, flags=0, minSize=(10,10), maxSize=(300,300))
 
-    # Draw box around signs found
+    # Draw boxes around signs found
     for i in range(0, len(signs)):
         start_point = (signs[i][0], signs[i][1])
         end_point = (signs[i][0] + signs[i][2], signs[i][1] + signs[i][3])
@@ -178,8 +178,11 @@ def getSuccessfulDetectionsUsingIOU(ground_truth_filename, img_dir, output_dir, 
         tpr_list.append(tpr)
         print('-> TPR:', tpr)
 
-        # Calculate precision
-        precision = tp / (tp + fp)
+        # Calculate precision (check if tp + fp is 0 to prevent division by 0 error)
+        if tp + fp == 0:
+            precision = 0
+        else:
+            precision = tp / (tp + fp)
 
         # Calculate F1 score (check if precision + recall is 0 to prevent division by 0 error)
         if precision + recall == 0:
