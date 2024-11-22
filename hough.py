@@ -75,26 +75,46 @@ def hough(image, thresh_s, thresh_h, min_r=0, max_r=None, min_centre_dist=20, ou
     test_image = np.zeros(image.shape)
     np.copyto(test_image, image)
 
-    for y in range(height):
-        for x in range(width):
-            if mag_thresh[y, x] == 255:
-                for r in range(min_r, max_r):
-                    angle = direction[y, x]
 
-                    # Note: We repeat the following for both positive and negative so that we consider both directions along gradient (one way pointing out of circle and one way pointing in)
-                    # which we must do since there is no way to universally tell which way is towards circle centre based only on gradient direction (circle could be dark on light or light on dark)
-                    for sign in [1, -1]:
-                        # Calculate circle centre (x0, y0) using x, y, r, and angle
-                        x0 = round(x + sign * r * np.cos(angle))
-                        y0 = round(y + sign * r * np.sin(angle))
+    ys, xs = mag_thresh.nonzero()
+    angles = direction[ys,xs]
+    rs = range(min_r, max_r)
+
+    for r in rs:
+        x0s = np.rint(np.concatenate([xs + r * np.cos(angles), xs - r * np.cos(angles)])).astype(int)
+        y0s = np.rint(np.concatenate([ys + r * np.sin(angles), ys - r * np.sin(angles)])).astype(int)
+
+        x0s_in_image = np.logical_and((x0s > 0), (x0s < width))
+        y0s_in_image = np.logical_and((y0s > 0), (y0s < height))
+
+        valid_indices = np.logical_and(x0s_in_image, y0s_in_image).nonzero()
+
+        filtered_x0s = x0s[valid_indices]
+        filtered_y0s = y0s[valid_indices]
+
+        np.add.at(hough_space, (filtered_x0s, filtered_y0s, r), 1)
+
+
+    # for y in range(height):
+    #     for x in range(width):
+    #         if mag_thresh[y, x] == 255:
+    #             for r in range(min_r, max_r):
+    #                 angle = direction[y, x]
+
+    #                 # Note: We repeat the following for both positive and negative so that we consider both directions along gradient (one way pointing out of circle and one way pointing in)
+    #                 # which we must do since there is no way to universally tell which way is towards circle centre based only on gradient direction (circle could be dark on light or light on dark)
+    #                 for sign in [1, -1]:
+    #                     # Calculate circle centre (x0, y0) using x, y, r, and angle
+    #                     x0 = round(x + sign * r * np.cos(angle))
+    #                     y0 = round(y + sign * r * np.sin(angle))
                         
-                        # Check if circle centre is within bounds of image
-                        x0_in_image = (x0 > 0) and (x0 < width)
-                        y0_in_image = (y0 > 0) and (y0 < height)
+    #                     # Check if circle centre is within bounds of image
+    #                     x0_in_image = (x0 > 0) and (x0 < width)
+    #                     y0_in_image = (y0 > 0) and (y0 < height)
 
-                        # If circle centre is within bounds, cast a vote in the Hough space for this circle
-                        if x0_in_image and y0_in_image:
-                            hough_space[x0, y0, r] += 1
+    #                     # If circle centre is within bounds, cast a vote in the Hough space for this circle
+    #                     if x0_in_image and y0_in_image:
+    #                         hough_space[x0, y0, r] += 1
     
 
     # Display the Hough space
