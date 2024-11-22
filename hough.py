@@ -135,12 +135,15 @@ def hough(image, thresh_s, thresh_h, min_r=0, max_r=None, min_centre_dist=20, ou
         input('Press key to continue...')
 
     # Get parameters of all circles found in thresholded Hough space
-    circles = []
-    for x0, row in enumerate(hough_thresh):
-        for y0, col in enumerate(row):
-            for r, is_in_image in enumerate(col):
-                if is_in_image == 1:
-                    circles.append((x0, y0, r))
+    # circles = []
+    # for x0, row in enumerate(hough_thresh):
+    #     for y0, col in enumerate(row):
+    #         for r, is_in_image in enumerate(col):
+    #             if is_in_image == 1:
+    #                 circles.append((x0, y0, r))
+    
+    # Get parameters of all circles found in thresholded Hough space
+    circles = np.transpose(hough_thresh.nonzero()).tolist()
 
     # Do non maximum suppression to only get best circle from each cluster in thresholded Hough space
     found_circles = []
