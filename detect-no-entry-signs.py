@@ -22,25 +22,39 @@ def detectAndDisplay(image, do_hough=False):
         detections = model.detectMultiScale(image_gray, scaleFactor=1.01, minNeighbors=1, flags=0, minSize=(10,10), maxSize=(300,300))
     else:
         detections = model.detectMultiScale(image_gray, scaleFactor=1.05, minNeighbors=3, flags=0, minSize=(10,10), maxSize=(300,300))
-
+    
     # === HOUGH ===
-    if do_hough:
-        filtered_detections = []
+    # hough v1
+    # if do_hough:
+    #     filtered_detections = []
 
-        for detection in detections:
-            start_x = detection[0]
-            start_y = detection[1]
-            end_x = detection[0] + detection[2]
-            end_y = detection[1] + detection[3]
+    #     for detection in detections:
+    #         start_x = detection[0]
+    #         start_y = detection[1]
+    #         end_x = detection[0] + detection[2]
+    #         end_y = detection[1] + detection[3]
 
-            region = image[start_y:end_y, start_x:end_x]
-            found_circles = hough(region, thresh_s=60, thresh_h=15, min_r=20, max_r=100, min_centre_dist=30, output_stages=False)
-            num_circles = len(found_circles)
+    #         region = image[start_y:end_y, start_x:end_x]
+    #         found_circles = hough(region, thresh_s=60, thresh_h=15, min_r=20, max_r=100, min_centre_dist=30, output_stages=False)
+    #         num_circles = len(found_circles)
 
-            if num_circles > 0:
-                filtered_detections.append(detection)
+    #         if num_circles > 0:
+    #             filtered_detections.append(detection)
         
-        detections = filtered_detections
+    #     detections = filtered_detections
+    
+    # hough v2
+    if do_hough:
+        found_circles = hough(image, thresh_s=60, thresh_h=15, min_r=20, max_r=100, min_centre_dist=30, output_stages=True)
+        boxes = []
+        for circle in found_circles:
+            x0, y0, r = circle
+            x = x0 - r
+            y = y0 - r
+            width = height = 2 * r
+            box = [x, y, width, height]
+            boxes.append(box)
+        print(boxes)
     # =============
 
     # Draw boxes around signs found
