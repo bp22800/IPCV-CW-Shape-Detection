@@ -139,7 +139,7 @@ def readGroundTruth(filename):
 
 # Read ground truths from file, draw bounding boxes over each image along with detected boxes,
 # write images with boxes, and return ground truth and detections
-def getDetectionsAndGroundTruth(ground_truth_filename, img_dir, output_dir, img_ext):
+def getDetectionsAndGroundTruth(ground_truth_filename, img_dir, output_dir, img_ext, do_hough=False):
     ground_truth = readGroundTruth(ground_truth_filename)
     detections = {}
     
@@ -149,7 +149,7 @@ def getDetectionsAndGroundTruth(ground_truth_filename, img_dir, output_dir, img_
         image = cv2.imread(img_dir + "/" + img_name + img_ext, 1)
 
         # Get detections and draw detected (green) bounding boxes onto image
-        detection = detectAndDisplay(image)
+        detection = detectAndDisplay(image, do_hough)
         
         # Store detection
         detections[img_name] = detection
@@ -174,8 +174,8 @@ def getDetectionsAndGroundTruth(ground_truth_filename, img_dir, output_dir, img_
 
 # Print out all detections that were successfull, i.e. detections where detected regions adequately overlap ground truth regions (IoU > 0.5)
 # Also calculate and print true postive rates (TPR) and F1 scores
-def getSuccessfulDetectionsUsingIOU(ground_truth_filename, img_dir, output_dir, img_ext):
-    image_detections, ground_truth = getDetectionsAndGroundTruth(ground_truth_filename, img_dir, output_dir, img_ext)
+def getSuccessfulDetectionsUsingIOU(ground_truth_filename, img_dir, output_dir, img_ext, do_hough=False):
+    image_detections, ground_truth = getDetectionsAndGroundTruth(ground_truth_filename, img_dir, output_dir, img_ext, do_hough)
 
     threshold = 0.5
 
@@ -271,7 +271,9 @@ def getSuccessfulDetectionsUsingIOU(ground_truth_filename, img_dir, output_dir, 
 # Parse arguments
 parser = argparse.ArgumentParser(description='no-entry sign detection')
 parser.add_argument('-name', '-n', type=str, default='No_entry/NoEntry0.bmp', help='name of file to detect no-entry signs in')
-parser.add_argument('-hough', action='store_true', help='use Hough circle detection to improve no-entry sign detection')
+parser.add_argument('-evaluate', action='store_true', help='use images and ground truths specified in \'groundtruth.txt\' file to evaluate the performance of the object detector')
+parser.add_argument('-hough', action='store_true', help='use Hough circle detection to improve no-entry sign detection (can be used along with -name or -evaluate)')
+parser.set_defaults(evaluate=False)
 parser.set_defaults(hough=False)
 args = parser.parse_args()
 
@@ -284,13 +286,16 @@ if not model.load(cascade_name):
     print('(!) Error loading cascade model')
     sys.exit(1)
 
-# getSuccessfulDetectionsUsingIOU('groundtruth.txt', 'No_entry', 'detections', '.bmp')
+do_evaluation = args.evaluate
+if (do_evaluation):
+   # Evaluate the object detector
+   getSuccessfulDetectionsUsingIOU('groundtruth.txt', 'No_entry', 'detections', '.bmp', do_hough=True)
+else:
+    # Run object detector on given image
+    img_name = args.name
+    image = cv2.imread(img_name, 1)
 
+    do_hough = args.hough
+    detectAndDisplay(image, do_hough)
 
-img_name = args.name
-image = cv2.imread(img_name, 1)
-
-do_hough = args.hough
-detectAndDisplay(image, do_hough)
-
-cv2.imwrite('detected.jpg', image)
+    cv2.imwrite('detected.jpg', image)
