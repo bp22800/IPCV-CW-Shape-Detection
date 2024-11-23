@@ -8,4 +8,4 @@ To do an evaluation of the Viola-Jones object detector (note: requires a 'ground
 python detect-no-entry-signs.py -evaluate
 
 To do an evaluation of the combination of the Viola-Jones and Hough circle detector:
-python detect-no-entry-signs.py -evaluate
+python detect-no-entry-signs.py -evaluate -hough
