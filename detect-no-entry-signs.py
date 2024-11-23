@@ -8,7 +8,31 @@ from hough import hough
 
 # TODO:
 # * Do Hough circle detection on entire images and combine bounding boxes from that with Viola-Jones boxes to get outcomes
-# * Possibly speed up Hough circle detection code
+
+
+# Get intersection over union (IoU) of two boxes given by their start and end points
+def getIOU(box_1_start_point, box_1_end_point, box_2_start_point, box_2_end_point):
+    box_1_dx = box_1_end_point[0] - box_1_start_point[0]
+    box_1_dy = box_1_end_point[1] - box_1_start_point[1]
+    box_1_area = box_1_dx * box_1_dy
+
+    box_2_dx = box_2_end_point[0] - box_2_start_point[0]
+    box_2_dy = box_2_end_point[1] - box_2_start_point[1]
+    box_2_area = box_2_dx * box_2_dy
+
+    intersection_dx = min(box_1_end_point[0], box_2_end_point[0]) - max(box_1_start_point[0], box_2_start_point[0])
+    intersection_dy = min(box_1_end_point[1], box_2_end_point[1]) - max(box_1_start_point[1], box_2_start_point[1])
+
+    # no intersection so return IoU of 0
+    if (intersection_dx <= 0) or (intersection_dy <= 0):
+        return 0
+
+    intersection = intersection_dx * intersection_dy
+    union = box_1_area + box_2_area - intersection
+
+    iou = intersection / union
+
+    return iou
 
 
 # Detect and draw boxes around no-entry signs in the given image
@@ -43,19 +67,39 @@ def detectAndDisplay(image, do_hough=False):
         
     #     detections = filtered_detections
     
-    # hough v2
     if do_hough:
-        found_circles = hough(image, thresh_s=60, thresh_h=15, min_r=20, max_r=100, min_centre_dist=30, output_stages=True)
-        boxes = []
+        filtered_detections = []
+
+        # Find circles in image
+        found_circles = hough(image, thresh_s=60, thresh_h=15, min_r=20, max_r=100, min_centre_dist=30, output_stages=False)
+
+        # Get bounding boxes for detected circles
+        circle_boxes = []
         for circle in found_circles:
             x0, y0, r = circle
             x = x0 - r
             y = y0 - r
             width = height = 2 * r
             box = [x, y, width, height]
-            boxes.append(box)
-        print(boxes)
-    # =============
+            circle_boxes.append(box)
+
+        # For each detection from the Viola-Jones object detector, check it against all circle bounding boxes and only keep the
+        # detections that overlap with a circle region (since no-entry signs are circles so a valid detection should contain a circle)
+        for detection in detections:
+            detection_start_point = (detection[0], detection[1])
+            detection_end_point = (detection[0] + detection[2], detection[1] + detection[3])
+
+            for circle_box in circle_boxes:
+                circle_box_start_point = (circle_box[0], circle_box[1])
+                circle_box_end_point = (circle_box[0] + circle_box[2], circle_box[1] + circle_box[3])
+
+                iou = getIOU(detection_start_point, detection_end_point, circle_box_start_point, circle_box_end_point)
+
+                if iou > 0.5:
+                    filtered_detections.append(detection)
+                    break
+        
+        detections = filtered_detections
 
     # Draw boxes around signs found
     for i in range(0, len(detections)):
@@ -127,30 +171,6 @@ def getDetectionsAndGroundTruth(ground_truth_filename, img_dir, output_dir, img_
     
     return detections, ground_truth
 
-
-# Get intersection over union (IoU) of two boxes given by their start and end points
-def getIOU(truth_start_point, truth_end_point, detection_start_point, detection_end_point):
-    truth_dx = truth_end_point[0] - truth_start_point[0]
-    truth_dy = truth_end_point[1] - truth_start_point[1]
-    truth_area = truth_dx * truth_dy
-
-    detection_dx = detection_end_point[0] - detection_start_point[0]
-    detection_dy = detection_end_point[1] - detection_start_point[1]
-    detection_area = detection_dx * detection_dy
-
-    intersection_dx = min(truth_end_point[0], detection_end_point[0]) - max(truth_start_point[0], detection_start_point[0])
-    intersection_dy = min(truth_end_point[1], detection_end_point[1]) - max(truth_start_point[1], detection_start_point[1])
-
-    # no intersection so return IoU of 0
-    if (intersection_dx <= 0) or (intersection_dy <= 0):
-        return 0
-
-    intersection = intersection_dx * intersection_dy
-    union = truth_area + detection_area - intersection
-
-    iou = intersection / union
-
-    return iou
 
 # Print out all detections that were successfull, i.e. detections where detected regions adequately overlap ground truth regions (IoU > 0.5)
 # Also calculate and print true postive rates (TPR) and F1 scores

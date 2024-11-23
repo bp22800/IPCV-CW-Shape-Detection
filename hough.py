@@ -2,20 +2,6 @@ import cv2
 import numpy as np
 
 
-def convolution(image, kernel):
-    kernelRadius = int(kernel.shape[0]/2)
-    paddedImage = cv2.copyMakeBorder(image, kernelRadius, kernelRadius, kernelRadius, kernelRadius, cv2.BORDER_REPLICATE)
-    output = np.zeros(image.shape)
-    
-    for y in range(0, image.shape[0]):
-        for x in range(0, image.shape[1]):
-            patch = paddedImage[y:y+kernel.shape[0], x:x+kernel.shape[1]]
-            outputPixel = (patch * kernel).sum()
-            output[y, x] = outputPixel
-    
-    return output
-
-
 # Converts image values into range 0-255
 def normalise(image):
     fromZeroImage = image - image.min() # All values >= 0
@@ -35,8 +21,8 @@ def sobel(image):
     dy = np.array([[-1,-2,-1], [ 0,0,0], [ 1,2,1]])
 
     # Do convolution
-    df_dx = convolution(grey_image, dx)
-    df_dy = convolution(grey_image, dy)
+    df_dx = cv2.filter2D(grey_image, -1, dx)
+    df_dy = cv2.filter2D(grey_image, -1, dy)
 
     # Calculate gradient magnitudes and directions for each pixel
     magnitude = np.sqrt(df_dx**2 + df_dy**2)
@@ -72,51 +58,30 @@ def hough(image, thresh_s, thresh_h, min_r=0, max_r=None, min_centre_dist=20, ou
     # Set up Hough space
     hough_space = np.zeros((max_x0, max_y0, max_r))
 
-    test_image = np.zeros(image.shape)
-    np.copyto(test_image, image)
-
-
     ys, xs = mag_thresh.nonzero()
     angles = direction[ys,xs]
     rs = range(min_r, max_r)
 
+    # For each radius, calculate all circle centres (x0, y0) for each (x, y) in image and cast votes in Hough space for these circles
     for r in rs:
+        # Get the circle centres (x0, y0) using the image points (x, y), the radius r and angle for that (x, y)
+        # Note: We repeat the following for both positive and negative so that we consider both directions along gradient (one way pointing out of circle and one way pointing in)
+        # which we must do since there is no way to universally tell which way is towards circle centre based only on gradient direction (circle could be dark on light or light on dark)
         x0s = np.rint(np.concatenate([xs + r * np.cos(angles), xs - r * np.cos(angles)])).astype(int)
         y0s = np.rint(np.concatenate([ys + r * np.sin(angles), ys - r * np.sin(angles)])).astype(int)
 
+        # Check which circle centres are within bounds of image
         x0s_in_image = np.logical_and((x0s > 0), (x0s < width))
         y0s_in_image = np.logical_and((y0s > 0), (y0s < height))
-
         valid_indices = np.logical_and(x0s_in_image, y0s_in_image).nonzero()
 
+        # Get valid circle centres
         filtered_x0s = x0s[valid_indices]
         filtered_y0s = y0s[valid_indices]
 
+        # Cast a vote in the Hough space for all valid circle centres with radius r
         np.add.at(hough_space, (filtered_x0s, filtered_y0s, r), 1)
-
-
-    # for y in range(height):
-    #     for x in range(width):
-    #         if mag_thresh[y, x] == 255:
-    #             for r in range(min_r, max_r):
-    #                 angle = direction[y, x]
-
-    #                 # Note: We repeat the following for both positive and negative so that we consider both directions along gradient (one way pointing out of circle and one way pointing in)
-    #                 # which we must do since there is no way to universally tell which way is towards circle centre based only on gradient direction (circle could be dark on light or light on dark)
-    #                 for sign in [1, -1]:
-    #                     # Calculate circle centre (x0, y0) using x, y, r, and angle
-    #                     x0 = round(x + sign * r * np.cos(angle))
-    #                     y0 = round(y + sign * r * np.sin(angle))
-                        
-    #                     # Check if circle centre is within bounds of image
-    #                     x0_in_image = (x0 > 0) and (x0 < width)
-    #                     y0_in_image = (y0 > 0) and (y0 < height)
-
-    #                     # If circle centre is within bounds, cast a vote in the Hough space for this circle
-    #                     if x0_in_image and y0_in_image:
-    #                         hough_space[x0, y0, r] += 1
     
-
     # Display the Hough space
     hough_space_2d = hough_space.sum(axis=2) # Collapse 3rd dimension by summing r's
     hough_space_2d = hough_space_2d.T # Change shape from (x, y) to (y, x) to orient image correctly
@@ -133,16 +98,8 @@ def hough(image, thresh_s, thresh_h, min_r=0, max_r=None, min_centre_dist=20, ou
     if output_stages:
         cv2.imwrite('hough-stage.jpg', normalise(hough_thresh_2d))
         input('Press key to continue...')
-
-    # Get parameters of all circles found in thresholded Hough space
-    # circles = []
-    # for x0, row in enumerate(hough_thresh):
-    #     for y0, col in enumerate(row):
-    #         for r, is_in_image in enumerate(col):
-    #             if is_in_image == 1:
-    #                 circles.append((x0, y0, r))
     
-    # Get parameters of all circles found in thresholded Hough space
+    # Get parameters of all circles found in thresholded Hough space in form [x0, y0, r]
     circles = np.transpose(hough_thresh.nonzero()).tolist()
 
     # Do non maximum suppression to only get best circle from each cluster in thresholded Hough space
