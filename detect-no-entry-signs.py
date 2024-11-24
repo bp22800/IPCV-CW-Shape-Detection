@@ -87,11 +87,22 @@ def detectAndDisplay(image, do_hough=False, do_colour=True):
     if do_colour:
         filtered_detections = []
 
-        # Threshold the image to identify red regions
-        # Note: Colour is in (B, G, R) format
-        colour_lower_bound = np.array([0,  0,  90], dtype='uint8')
-        colour_upper_bound = np.array([80, 80, 255], dtype='uint8')
-        thresh = cv2.inRange(image, colour_lower_bound, colour_upper_bound)
+        image_HSV = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
+
+        # Threshold the image to identify red regions (below is thresholding lower part of hue range)
+        # Note: Colour is in (H, S, V) format
+        # Note: H range is 0-180, S range is 0-255, V range is 0-255
+        colour_lower_bound = np.array([ 0, 150,  20], dtype='uint8')
+        colour_upper_bound = np.array([10, 255, 255], dtype='uint8')
+        thresh1 = cv2.inRange(image_HSV, colour_lower_bound, colour_upper_bound)
+
+        # Threshold upper part of hue range
+        colour_lower_bound = np.array([160, 150,  20], dtype='uint8')
+        colour_upper_bound = np.array([180, 255, 255], dtype='uint8')
+        thresh2 = cv2.inRange(image_HSV, colour_lower_bound, colour_upper_bound)
+
+        # Combine thresholds into single one
+        thresh = thresh1 + thresh2
 
         # Do opening morphological operation to remove noise
         kernel = np.ones((5,5), dtype='uint8')
@@ -99,7 +110,7 @@ def detectAndDisplay(image, do_hough=False, do_colour=True):
 
         # Get contours
         thresh, contours, hierarchy = cv2.findContours(thresh, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
-        cv2.drawContours(image, contours, -1, (0, 255, 0), 3)
+        # cv2.drawContours(image, contours, -1, (0, 255, 0), 3) # FOR VISUALS
 
         # Get bounding boxes using contours
         colour_boxes = []
@@ -107,8 +118,9 @@ def detectAndDisplay(image, do_hough=False, do_colour=True):
             x, y, width, height = cv2.boundingRect(contour)
             start_point = (x, y)
             end_point = (x + width, y + height)
-            colour = (255, 0, 0)
-            image = cv2.rectangle(image, start_point, end_point, colour, 3)
+
+            # colour = (255, 0, 0)
+            # image = cv2.rectangle(image, start_point, end_point, colour, 3) FOR VISUALS
 
             colour_boxes.append([x, y, width, height])
         
