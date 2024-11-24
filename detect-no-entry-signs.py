@@ -36,10 +36,11 @@ def getIOU(box_1_start_point, box_1_end_point, box_2_start_point, box_2_end_poin
 
 
 # Detect and draw boxes around no-entry signs in the given image
-def detectAndDisplay(image, do_hough=False):
+def detectAndDisplay(image, do_hough=False, do_colour=True):
 	# Prepare image by turning it into greyscale and normalising lighting
     image_gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     image_gray = cv2.equalizeHist(image_gray)
+
 
     # Perform Viola-Jones object detection
     if do_hough:
@@ -47,26 +48,7 @@ def detectAndDisplay(image, do_hough=False):
     else:
         detections = model.detectMultiScale(image_gray, scaleFactor=1.05, minNeighbors=3, flags=0, minSize=(10,10), maxSize=(300,300))
     
-    # === HOUGH ===
-    # hough v1
-    # if do_hough:
-    #     filtered_detections = []
-
-    #     for detection in detections:
-    #         start_x = detection[0]
-    #         start_y = detection[1]
-    #         end_x = detection[0] + detection[2]
-    #         end_y = detection[1] + detection[3]
-
-    #         region = image[start_y:end_y, start_x:end_x]
-    #         found_circles = hough(region, thresh_s=60, thresh_h=15, min_r=20, max_r=100, min_centre_dist=30, output_stages=False)
-    #         num_circles = len(found_circles)
-
-    #         if num_circles > 0:
-    #             filtered_detections.append(detection)
-        
-    #     detections = filtered_detections
-    
+    # Perform Hough circle detection
     if do_hough:
         filtered_detections = []
 
@@ -98,6 +80,63 @@ def detectAndDisplay(image, do_hough=False):
                 if iou > 0.5:
                     filtered_detections.append(detection)
                     break
+        
+        detections = filtered_detections
+    
+    # Perform colour-based detection
+    if do_colour:
+        filtered_detections = []
+
+        # Threshold the image to identify red regions
+        # Note: Colour is in (B, G, R) format
+        colour_lower_bound = np.array([0,  0,  90], dtype='uint8')
+        colour_upper_bound = np.array([80, 80, 255], dtype='uint8')
+        thresh = cv2.inRange(image, colour_lower_bound, colour_upper_bound)
+
+        # Do opening morphological operation to remove noise
+        kernel = np.ones((5,5), dtype='uint8')
+        thresh = cv2.morphologyEx(thresh, cv2.MORPH_OPEN, kernel)
+
+        # Get contours
+        thresh, contours, hierarchy = cv2.findContours(thresh, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
+        cv2.drawContours(image, contours, -1, (0, 255, 0), 3)
+
+        # Get bounding boxes using contours
+        colour_boxes = []
+        for contour in contours:
+            x, y, width, height = cv2.boundingRect(contour)
+            start_point = (x, y)
+            end_point = (x + width, y + height)
+            colour = (255, 0, 0)
+            image = cv2.rectangle(image, start_point, end_point, colour, 3)
+
+            colour_boxes.append([x, y, width, height])
+        
+        # For each detection from the Viola-Jones object detector, check it against all red colour bounding boxes and only keep the
+        # detections that overlap with a red region (since no-entry signs are red so a valid detection should contain a red colour region)
+        for detection in detections:
+            detection_start_point = (detection[0], detection[1])
+            detection_end_point = (detection[0] + detection[2], detection[1] + detection[3])
+
+            num_intersections = 0
+
+            for colour_box in colour_boxes:
+                colour_box_start_point = (colour_box[0], colour_box[1])
+                colour_box_end_point = (colour_box[0] + colour_box[2], colour_box[1] + colour_box[3])
+
+                iou = getIOU(detection_start_point, detection_end_point, colour_box_start_point, colour_box_end_point)
+
+                # If one big red region intersects significantly with detection box, then it is a valid detection
+                if iou > 0.5:
+                    filtered_detections.append(detection)
+                    break
+                
+                # If we get two smaller red regions that intersect with detection box, then it is a valid detection
+                elif iou > 0.1:
+                    num_intersections += 1
+                    if num_intersections == 2:
+                        filtered_detections.append(detection)
+                        break
         
         detections = filtered_detections
 
