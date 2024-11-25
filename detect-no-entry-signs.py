@@ -7,6 +7,7 @@ from hough import hough
 
 
 # TODO: Make Hough only accept grey-scale image and make it not draw circles onto image
+# TODO: Look at Teams to check if convolution and Gaussian blur etc. functions should be implemented myself or if it is okay to use OpenCV functions
 
 
 # Get intersection over union (IoU) of two boxes given by their start and end points
