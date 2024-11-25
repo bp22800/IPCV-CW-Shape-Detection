@@ -6,10 +6,6 @@ import argparse
 from hough import hough
 
 
-# TODO:
-# * Do Hough circle detection on entire images and combine bounding boxes from that with Viola-Jones boxes to get outcomes
-
-
 # Get intersection over union (IoU) of two boxes given by their start and end points
 def getIOU(box_1_start_point, box_1_end_point, box_2_start_point, box_2_end_point):
     box_1_dx = box_1_end_point[0] - box_1_start_point[0]
