@@ -43,22 +43,19 @@ def detectAndDisplay(image, do_hough=False, do_colour=False):
 
 
     # Perform Viola-Jones object detection
-    if do_colour:
-        # Object detector parameters for doing Viola-Jones detection alongside colour-based detection and Hough circle detection
-        detections = model.detectMultiScale(image_gray, scaleFactor=1.01, minNeighbors=1, flags=0, minSize=(10,10), maxSize=(300,300))
-    elif do_hough:
-        # Object detector parameters for doing Viola-Jones detection alongside Hough circle detection
+    if do_hough or do_colour:
+        # Looser object detector parameters for doing Viola-Jones detection alongside Hough circle detection or colour-based detection
         detections = model.detectMultiScale(image_gray, scaleFactor=1.01, minNeighbors=1, flags=0, minSize=(10,10), maxSize=(300,300))
     else:
-        # Object detector parameters for doing only Viola-Jones detection
-        detections = model.detectMultiScale(image_gray, scaleFactor=1.01, minNeighbors=20, flags=0, minSize=(10,10), maxSize=(300,300))
+        # Tighter object detector parameters for doing only Viola-Jones detection
+        detections = model.detectMultiScale(image_gray, scaleFactor=1.01, minNeighbors=25, flags=0, minSize=(10,10), maxSize=(300,300))
     
     # Perform Hough circle detection
     if do_hough or do_colour:
         filtered_detections = []
 
         # Find circles in image
-        found_circles = hough(image, thresh_s=60, thresh_h=15, min_r=20, max_r=100, min_centre_dist=30, output_stages=False)
+        found_circles = hough(image, thresh_s=60, thresh_h=15, min_r=10, max_r=100, min_centre_dist=30, output_stages=False)
 
         # Get bounding boxes for detected circles
         circle_boxes = []
@@ -82,7 +79,7 @@ def detectAndDisplay(image, do_hough=False, do_colour=False):
 
                 iou = getIOU(detection_start_point, detection_end_point, circle_box_start_point, circle_box_end_point)
 
-                if iou > 0.5:
+                if iou > 0.4:
                     filtered_detections.append(detection)
                     break
         
