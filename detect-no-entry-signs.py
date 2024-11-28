@@ -55,7 +55,10 @@ def detectAndDisplay(image, do_hough=False, do_colour=False):
         filtered_detections = []
 
         # Find circles in image
-        found_circles = hough(image, thresh_s=20, thresh_h=15, min_r=10, max_r=100, min_centre_dist=30, output_stages=False)
+        if do_colour:
+            found_circles = hough(image, thresh_s=20, thresh_h=10, min_r=10, max_r=100, min_centre_dist=30, output_stages=False)
+        else:
+            found_circles = hough(image, thresh_s=20, thresh_h=15, min_r=10, max_r=100, min_centre_dist=30, output_stages=False)
 
         # Get bounding boxes for detected circles
         circle_boxes = []
