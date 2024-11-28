@@ -51,7 +51,7 @@ def detectAndDisplay(image, do_hough=False, do_colour=False):
         detections = model.detectMultiScale(image_gray, scaleFactor=1.01, minNeighbors=1, flags=0, minSize=(10,10), maxSize=(300,300))
     else:
         # Object detector parameters for doing only Viola-Jones detection
-        detections = model.detectMultiScale(image_gray, scaleFactor=1.05, minNeighbors=3, flags=0, minSize=(10,10), maxSize=(300,300))
+        detections = model.detectMultiScale(image_gray, scaleFactor=1.01, minNeighbors=20, flags=0, minSize=(10,10), maxSize=(300,300))
     
     # Perform Hough circle detection
     if do_hough or do_colour:
