@@ -54,15 +54,11 @@ def detectAndDisplay(image, do_hough=False, do_colour=False):
     if do_hough or do_colour:
         filtered_detections = []
 
-        # Convert image to greyscale
-        grey_image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-        grey_image = grey_image.astype(np.float32)
-
         # Find circles in image
         if do_colour:
-            found_circles = hough(grey_image, thresh_s=20, thresh_h=10, min_r=10, max_r=100, min_centre_dist=30, output_stages=False)
+            found_circles = hough(image, thresh_s=20, thresh_h=10, min_r=10, max_r=100, min_centre_dist=30, output_stages=False)
         else:
-            found_circles = hough(grey_image, thresh_s=20, thresh_h=15, min_r=10, max_r=100, min_centre_dist=30, output_stages=False)
+            found_circles = hough(image, thresh_s=20, thresh_h=15, min_r=10, max_r=100, min_centre_dist=30, output_stages=False)
 
         # Get bounding boxes for detected circles
         circle_boxes = []
@@ -98,9 +94,6 @@ def detectAndDisplay(image, do_hough=False, do_colour=False):
 
         image_HSV = cv2.cvtColor(image, cv2.COLOR_BGR2HSV)
 
-        # Note: In HSV colour format, the red hue range spans the lower and upper regions of the range,
-        # hence why we do two thresholds below and then combine them
-
         # Threshold the image to identify red regions (below is thresholding lower part of hue range)
         # Note: Colour is in (H, S, V) format
         # Note: H range is 0-180, S range is 0-255, V range is 0-255
@@ -116,7 +109,7 @@ def detectAndDisplay(image, do_hough=False, do_colour=False):
         # Combine thresholds into single one
         thresh = thresh1 + thresh2
 
-        # Do opening morphological operation to remove background noise
+        # Do opening morphological operation to remove noise
         kernel = np.ones((5,5), dtype='uint8')
         thresh = cv2.morphologyEx(thresh, cv2.MORPH_OPEN, kernel)
 

@@ -12,13 +12,17 @@ def normalise(image):
 # Returns gradient image (showing edges) and also gradient directions for the given image
 # Note: They are not normalised i.e. the values for both are not between 0 and 255
 def sobel(image):
+    # Convert image to greyscale
+    grey_image = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    grey_image = grey_image.astype(np.float32)
+
     # Define kernels
     dx = np.array([[-1, 0, 1], [-2,0,2], [-1,0,1]])
     dy = np.array([[-1,-2,-1], [ 0,0,0], [ 1,2,1]])
 
     # Do convolution
-    df_dx = cv2.filter2D(image, -1, dx)
-    df_dy = cv2.filter2D(image, -1, dy)
+    df_dx = cv2.filter2D(grey_image, -1, dx)
+    df_dy = cv2.filter2D(grey_image, -1, dy)
 
     # Calculate gradient magnitudes and directions for each pixel
     magnitude = np.sqrt(df_dx**2 + df_dy**2)
@@ -27,10 +31,14 @@ def sobel(image):
     return magnitude, direction
 
 
-# Finds circles in the given greyscale image
+# Finds circles in the given image
 def hough(image, thresh_s, thresh_h, min_r=0, max_r=None, min_centre_dist=20, output_stages=False):
     width = image.shape[1]
     height = image.shape[0]
+
+    # image = cv2.GaussianBlur(image, (5,5), 5)
+    # cv2.imwrite('hough-stage.jpg', image)
+    # input('Press key to continue...')
 
     magnitude, direction = sobel(image)
 
@@ -75,9 +83,9 @@ def hough(image, thresh_s, thresh_h, min_r=0, max_r=None, min_centre_dist=20, ou
         np.add.at(hough_space, (filtered_x0s, filtered_y0s, r), 1)
     
     # Display the Hough space
+    hough_space_2d = hough_space.sum(axis=2) # Collapse 3rd dimension by summing r's
+    hough_space_2d = hough_space_2d.T # Change shape from (x, y) to (y, x) to orient image correctly
     if output_stages:
-        hough_space_2d = hough_space.sum(axis=2) # Collapse 3rd dimension by summing r's
-        hough_space_2d = hough_space_2d.T # Change shape from (x, y) to (y, x) to orient image correctly
         cv2.imwrite('hough-stage.jpg', hough_space_2d)
         input('Press key to continue...')
 
@@ -85,9 +93,9 @@ def hough(image, thresh_s, thresh_h, min_r=0, max_r=None, min_centre_dist=20, ou
     hough_thresh = hough_space > thresh_h
 
     # Display the thresholded Hough space
+    hough_thresh_2d = hough_thresh.sum(axis=2)
+    hough_thresh_2d = hough_thresh_2d.T
     if output_stages:
-        hough_thresh_2d = hough_thresh.sum(axis=2)
-        hough_thresh_2d = hough_thresh_2d.T
         cv2.imwrite('hough-stage.jpg', normalise(hough_thresh_2d))
         input('Press key to continue...')
     
@@ -130,16 +138,29 @@ def hough(image, thresh_s, thresh_h, min_r=0, max_r=None, min_centre_dist=20, ou
         # Remove all other circles that are marked for removal
         for circle in circles_too_close:
             circles.remove(circle)
+
+    # Draw the found circles onto the original image
+    for circle in found_circles:
+        centre = (circle[0], circle[1])
+        radius = circle[2]
+        colour = (0, 0, 255) # colour in BGR format
+        cv2.circle(image, centre, radius, colour, thickness=2)
     
     # Show image with circles
     if output_stages:
-        # Draw the found circles onto the original image
-        for circle in found_circles:
-            centre = (circle[0], circle[1])
-            radius = circle[2]
-            colour = (0, 0, 255) # colour in BGR format
-            cv2.circle(image, centre, radius, colour, thickness=2)
         cv2.imwrite('hough-stage.jpg', image)
         input('Press key to continue...')
 
     return found_circles
+
+
+if __name__ == '__main__':
+    # Load image
+    image = cv2.imread('No_entry/NoEntry0.bmp', cv2.IMREAD_UNCHANGED)
+
+    image = image[242:289, 157:203]
+
+    cv2.imwrite('hough-stage.jpg', image)
+    input('Press key to continue...')
+
+    hough(image, thresh_s=60, thresh_h=8, min_r=20, max_r=100, min_centre_dist=30, output_stages=True)
