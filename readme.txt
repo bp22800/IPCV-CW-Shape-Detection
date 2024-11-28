@@ -14,6 +14,8 @@ python detect-no-entry-signs.py -name 'path/to/image' -colour
 Evaluation
 ----------
 
+Note: For the following, make sure that a directory named "detections" is present in the current working directory, before running the evaluation command.
+
 To do an evaluation of the Viola-Jones object detector (note: requires a 'groundtruth.txt' file in the same directory as program, with the referenced image names being in a 'No_entry' directory with all images ending in '.bmp'):
 python detect-no-entry-signs.py -evaluate
 
